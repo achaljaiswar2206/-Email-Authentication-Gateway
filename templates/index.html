@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Secure Email Authentication Gateway</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">&#128737;</div>
+        <div>
+          <h1>Secure Email Authentication Gateway</h1>
+          <p class="subtitle">SPF, DKIM &amp; DMARC Header Analyzer and Live DNS Checker</p>
+        </div>
+      </div>
+      <nav class="nav-links" aria-label="Primary navigation">
+        <a href="#overview">Overview</a>
+        <a href="#header-analyzer">Header Analyzer</a>
+        <a href="#dns-checker">DNS Checker</a>
+        <a href="#dns-templates">DNS Templates</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container main-content">
+    <!-- Section 1: Dashboard Overview -->
+    <section id="overview" class="section">
+      <div class="section-header">
+        <h2>How Email Authentication Works</h2>
+        <p>Understand the three core protocols that protect your inbox from email spoofing and phishing.</p>
+      </div>
+      <div class="grid-3">
+        <article class="card info-card">
+          <div class="card-badge">SPF</div>
+          <h3>Sender Policy Framework</h3>
+          <p>
+            Lists which mail servers (IP addresses) are authorized to send emails on behalf of a domain.
+            Helps detect forged sender servers.
+          </p>
+        </article>
+        <article class="card info-card">
+          <div class="card-badge">DKIM</div>
+          <h3>DomainKeys Identified Mail</h3>
+          <p>
+            Adds a cryptographic digital signature to each email. Receivers use the sender's public key in DNS
+            to verify the message was not altered in transit.
+          </p>
+        </article>
+        <article class="card info-card">
+          <div class="card-badge">DMARC</div>
+          <h3>Domain-based Message Authentication</h3>
+          <p>
+            Tells receiving servers what to do when SPF or DKIM fails (monitor with <code>p=none</code>,
+            quarantine, or reject) and aligns the visible <code>From</code> domain.
+          </p>
+        </article>
+      </div>
+    </section>
+
+    <!-- Section 2: Email Header Analyzer -->
+    <section id="header-analyzer" class="section">
+      <div class="section-header">
+        <h2>Email Header Analyzer</h2>
+        <p>Paste raw email headers below to inspect SPF, DKIM, and DMARC results reported by the receiving mail server.</p>
+      </div>
+
+      <div class="card">
+        <div class="sample-bar">
+          <span class="sample-label">Try safe sample headers:</span>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-sample-pass">Authentic Sample (PASS)</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-sample-fail">Spoofed Sample (FAIL)</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-sample-none">Missing Auth Sample (NONE)</button>
+          <button type="button" class="btn btn-outline btn-sm" id="btn-clear-headers">Clear</button>
+        </div>
+
+        <label for="raw-headers-input" class="input-label">Raw Email Headers</label>
+        <textarea
+          id="raw-headers-input"
+          class="textarea"
+          rows="9"
+          placeholder="Paste raw email headers here (e.g., From, Return-Path, Authentication-Results, Received-SPF, DKIM-Signature)..."
+        ></textarea>
+
+        <div class="actions-row">
+          <button type="button" class="btn btn-primary" id="btn-analyze">Analyze Headers</button>
+          <span id="analyze-loading" class="loading-text hidden">Analyzing headers...</span>
+        </div>
+
+        <div id="analyze-error" class="alert alert-error hidden" role="alert"></div>
+
+        <!-- Results Container -->
+        <div id="analyze-results" class="results-panel hidden">
+          <div class="trust-banner" id="trust-notice-banner">
+            <strong>Verification Scope — Parsed Header Claims Only:</strong>
+            <span id="trust-notice-text"></span>
+          </div>
+
+          <!-- Authentication Summary -->
+          <div id="auth-summary-box" class="summary-box">
+            <div class="summary-header">
+              <span class="summary-pill" id="overall-badge">STATUS</span>
+              <h3 id="overall-verdict">Authentication Summary</h3>
+            </div>
+            <p id="overall-explanation"></p>
+          </div>
+
+          <!-- SPF / DKIM / DMARC Status Cards -->
+          <div class="grid-3 results-grid">
+            <div class="status-card">
+              <div class="status-card-top">
+                <span class="method-name">SPF</span>
+                <span class="badge" id="spf-badge">NONE</span>
+              </div>
+              <p class="status-meta" id="spf-detail">No result</p>
+            </div>
+            <div class="status-card">
+              <div class="status-card-top">
+                <span class="method-name">DKIM</span>
+                <span class="badge" id="dkim-badge">NONE</span>
+              </div>
+              <p class="status-meta" id="dkim-detail">No result</p>
+            </div>
+            <div class="status-card">
+              <div class="status-card-top">
+                <span class="method-name">DMARC</span>
+                <span class="badge" id="dmarc-badge">NONE</span>
+              </div>
+              <p class="status-meta" id="dmarc-detail">No result</p>
+            </div>
+          </div>
+
+          <!-- Extracted Metadata Table -->
+          <h4 class="sub-heading">Extracted Header Metadata</h4>
+          <div class="table-wrap">
+            <table class="data-table">
+              <tbody>
+                <tr>
+                  <th>From</th>
+                  <td id="meta-from">—</td>
+                </tr>
+                <tr>
+                  <th>Return-Path</th>
+                  <td id="meta-return-path">—</td>
+                </tr>
+                <tr>
+                  <th>Subject</th>
+                  <td id="meta-subject">—</td>
+                </tr>
+                <tr>
+                  <th>Date</th>
+                  <td id="meta-date">—</td>
+                </tr>
+                <tr>
+                  <th>DKIM-Signature</th>
+                  <td id="meta-dkim-sig">—</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Security Recommendations -->
+          <h4 class="sub-heading">Security Recommendations</h4>
+          <ul id="header-recommendations" class="rec-list"></ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 3: Live DNS Record Checker -->
+    <section id="dns-checker" class="section">
+      <div class="section-header">
+        <h2>Live DNS Record Checker</h2>
+        <p>Independently query public DNS TXT records for any domain's SPF, DMARC, and optional DKIM configuration.</p>
+      </div>
+
+      <div class="card">
+        <form id="dns-form" class="dns-form" novalidate>
+          <div class="form-group">
+            <label for="domain-input" class="input-label">Domain Name</label>
+            <input
+              type="text"
+              id="domain-input"
+              class="text-input"
+              placeholder="e.g., google.com or yourdomain.com"
+              required
+            />
+          </div>
+          <div class="form-group">
+            <label for="selector-input" class="input-label">DKIM Selector (Optional)</label>
+            <input
+              type="text"
+              id="selector-input"
+              class="text-input"
+              placeholder="e.g., default, selector1, google"
+            />
+          </div>
+          <div class="form-group form-submit">
+            <button type="submit" class="btn btn-primary" id="btn-check-dns">Check DNS Records</button>
+          </div>
+        </form>
+
+        <div id="dns-loading" class="loading-text hidden">Querying live DNS TXT records...</div>
+        <div id="dns-error" class="alert alert-error hidden" role="alert"></div>
+
+        <div id="dns-results" class="results-panel hidden">
+          <div class="live-dns-banner">
+            <strong>Verification Scope — Live DNS Lookup:</strong>
+            Showing real-time DNS TXT records queried for <code id="dns-checked-domain"></code>.
+          </div>
+
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Protocol</th>
+                  <th>Status</th>
+                  <th>Details</th>
+                  <th>DNS TXT Record</th>
+                </tr>
+              </thead>
+              <tbody id="dns-results-body"></tbody>
+            </table>
+          </div>
+
+          <h4 class="sub-heading">Security Recommendations</h4>
+          <ul id="dns-recommendations" class="rec-list"></ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 4: Sample DNS Configuration Templates -->
+    <section id="dns-templates" class="section">
+      <div class="section-header">
+        <h2>SPF, DKIM &amp; DMARC Configuration Templates</h2>
+        <p>Use these beginner-friendly templates as a starting point when configuring your own domain's DNS.</p>
+      </div>
+
+      <div class="card">
+        <div class="alert alert-info">
+          <strong>Notice:</strong> {{ dns_templates.disclaimer }}
+        </div>
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Protocol</th>
+                <th>DNS Host / Name</th>
+                <th>Type</th>
+                <th>Sample Record Value</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>SPF</strong></td>
+                <td><code>{{ dns_templates.spf.host }}</code></td>
+                <td><code>{{ dns_templates.spf.type }}</code></td>
+                <td><code class="code-wrap" id="tpl-spf">{{ dns_templates.spf.value }}</code></td>
+                <td><button type="button" class="btn btn-secondary btn-sm copy-btn" data-target="tpl-spf">Copy</button></td>
+              </tr>
+              <tr>
+                <td><strong>DKIM</strong></td>
+                <td><code>{{ dns_templates.dkim.host }}</code></td>
+                <td><code>{{ dns_templates.dkim.type }}</code></td>
+                <td><code class="code-wrap" id="tpl-dkim">{{ dns_templates.dkim.value }}</code></td>
+                <td><button type="button" class="btn btn-secondary btn-sm copy-btn" data-target="tpl-dkim">Copy</button></td>
+              </tr>
+              <tr>
+                <td><strong>DMARC (Monitoring)</strong></td>
+                <td><code>{{ dns_templates.dmarc.host }}</code></td>
+                <td><code>{{ dns_templates.dmarc.type }}</code></td>
+                <td><code class="code-wrap" id="tpl-dmarc">{{ dns_templates.dmarc.value }}</code></td>
+                <td><button type="button" class="btn btn-secondary btn-sm copy-btn" data-target="tpl-dmarc">Copy</button></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h4 class="sub-heading">How to Generate DKIM Keys &amp; Publish in DNS</h4>
+        <ol class="steps-list">
+          {% for step in dns_templates.dkim_key_instructions %}
+          <li>{{ step }}</li>
+          {% endfor %}
+        </ol>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container">
+      <p>Secure Email Authentication Gateway &mdash; Educational Cybersecurity Dashboard (SPF, DKIM, DMARC)</p>
+    </div>
+  </footer>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
